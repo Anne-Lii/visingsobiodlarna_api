@@ -14,6 +14,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
 
     steps:
       - name: Checkout backend
@@ -67,3 +68,18 @@ jobs:
             ghcr.io/anne-lii/visingsobiodlarna:${{ github.sha }}
 
           docker push ghcr.io/anne-lii/visingsobiodlarna:${{ github.sha }}
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CONTAINERAPP_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_CONTAINERAPP_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_CONTAINERAPP_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure Container Apps
+        run: |
+          az containerapp update \
+            --name visingsobiodlarna-test \
+            --resource-group visingsobiodlarna-rg \
+            --image ghcr.io/anne-lii/visingsobiodlarna:${{ github.sha }} \
+            --output none
