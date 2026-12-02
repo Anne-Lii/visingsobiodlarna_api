@@ -45,6 +45,7 @@ jobs:
         working-directory: frontend
         env:
           CI: "false"
+          REACT_APP_API_BASE_URL: "/api"
         run: npm run build
 
       - name: Build fullstack Docker image
