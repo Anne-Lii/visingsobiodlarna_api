@@ -112,12 +112,13 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
     
-//kontroll av JWTkey
-var jwtKey = builder.Configuration["Jwt:Key"];
-if (string.IsNullOrEmpty(jwtKey))
-{
-    throw new InvalidOperationException("JWT Key not found in configuration.");
-}
+
+    //kontroll av JWTkey
+    var jwtKey = builder.Configuration["Jwt:Key"];
+    if (string.IsNullOrEmpty(jwtKey))
+    {
+        throw new InvalidOperationException("JWT Key not found in configuration.");
+    }
 
 //Registrerar autentisering och ange JWT som standard
 builder.Services.AddAuthentication(options =>
@@ -182,12 +183,13 @@ builder.Services.PostConfigure<AzureBlobStorageSettings>(settings =>
     settings.ConnectionString = blobConnection;
 });
 
+//Registrerar BlobService för hantering av dokument i Azure Blob Storage
 builder.Services.AddScoped<IBlobService, BlobService>();
 
+//Registrerar e-posttjänsten med HttpClient
+builder.Services.AddHttpClient<IEmailService, EmailService>();
 
-
-
-
+//Bygger applikationen med alla registrerade tjänster och inställningar
 var app = builder.Build();
 
 //Lokal funktion för att seeda roller, tar app som parameter

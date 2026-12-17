@@ -1,10 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>visingsobiodlarna_backend</RootNamespace>
+    <UserSecretsId>a9b2c666-e80b-4ec7-86ad-fbede1ccc316</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

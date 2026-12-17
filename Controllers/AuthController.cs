@@ -7,24 +7,32 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.ComponentModel.DataAnnotations;
+using visingsobiodlarna_backend.Services;
 
 namespace visingsobiodlarna_backend.Controllers;
+
 
 [ApiController]
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
+    //Dependency injection av UserManager, IConfiguration, IWebHostEnvironment och IEmailService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _config;
     private readonly IWebHostEnvironment _env;
+    private readonly IEmailService _emailService;
 
-    public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, IWebHostEnvironment env)
+
+    //konstruktor med dependency injection
+    public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, IWebHostEnvironment env, IEmailService emailService)
     {
         _userManager = userManager;
         _config = config;
         _env = env;
+        _emailService = emailService;
     }
 
+    //Registrerar en ny användare
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto model)
     {
@@ -72,6 +80,7 @@ public class AuthController : ControllerBase
         return BadRequest(result.Errors);
     }
 
+    //Loggar in användaren och returnerar JWT-token
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDto model)
     {
@@ -90,11 +99,11 @@ public class AuthController : ControllerBase
         var userRoles = await _userManager.GetRolesAsync(user);
 
         var claims = new List<Claim>
-    {
-        new Claim(ClaimTypes.Name, user.FullName ?? ""),
-        new Claim(ClaimTypes.Email, user.Email ?? ""),
-        new Claim(ClaimTypes.NameIdentifier, user.Id)
-    };
+        {
+            new Claim(ClaimTypes.Name, user.FullName ?? ""),
+            new Claim(ClaimTypes.Email, user.Email ?? ""),
+            new Claim(ClaimTypes.NameIdentifier, user.Id)
+        };
 
         claims.AddRange(userRoles.Select(role => new Claim(ClaimTypes.Role, role)));
 
@@ -135,6 +144,7 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Inloggning lyckades", token = tokenString });
     }
 
+    //Loggar ut användaren genom att ta bort JWT-token från cookies
     [HttpPost("logout")]
     public IActionResult Logout()
     {
@@ -172,7 +182,7 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Utloggad" });
     }
 
-
+    //Validerar JWT-token och returnerar användarens e-postadress och roll
     [HttpGet("validate")]
     public async Task<IActionResult> Validate()
     {
@@ -212,6 +222,16 @@ public class AuthController : ControllerBase
         var resetUrl = $"{frontendBaseUrl}/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(token)}";
 
         //Skicka mejl med återställningslänk
+        await _emailService.SendEmailAsync(
+            user.Email!,
+            "Återställ ditt lösenord – Visingsöbiodlarna",
+            $"Du har begärt att återställa ditt lösenord.\n\n" +
+            $"Klicka på följande länk för att välja ett nytt lösenord:\n\n" +
+            $"{resetUrl}\n\n" +
+            $"Om du inte har begärt ett nytt lösenord kan du ignorera detta mejl.\n\n" +
+            $"Med vänliga hälsningar\n" +
+            $"Visingsö Biodlarförening"
+        );
 
         return Ok("Om kontot existerar skickas ett mejl med återställningslänk.");
     }
