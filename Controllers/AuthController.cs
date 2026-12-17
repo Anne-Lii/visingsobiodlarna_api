@@ -8,6 +8,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.ComponentModel.DataAnnotations;
 using visingsobiodlarna_backend.Services;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace visingsobiodlarna_backend.Controllers;
 
@@ -16,20 +17,22 @@ namespace visingsobiodlarna_backend.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    //Dependency injection av UserManager, IConfiguration, IWebHostEnvironment och IEmailService
+    //Dependency injection av UserManager, IConfiguration, IWebHostEnvironment, IEmailService och ILogger
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _config;
     private readonly IWebHostEnvironment _env;
     private readonly IEmailService _emailService;
+    private readonly ILogger<AuthController> _logger;
 
 
     //konstruktor med dependency injection
-    public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, IWebHostEnvironment env, IEmailService emailService)
+    public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, IWebHostEnvironment env, IEmailService emailService, ILogger<AuthController> logger)
     {
         _userManager = userManager;
         _config = config;
         _env = env;
         _emailService = emailService;
+        _logger = logger;
     }
 
     //Registrerar en ny användare
@@ -208,31 +211,48 @@ public class AuthController : ControllerBase
         return Unauthorized();
     }
 
-    //Glömt lösenord
+    //Endpoint för att begära återställning av lösenord
+    [EnableRateLimiting("PasswordReset")]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
     {
+        //Kontrollerar om användaren finns i systemet
         var user = await _userManager.FindByEmailAsync(dto.Email);
         if (user == null) return Ok("Om kontot existerar skickas ett mejl med återställningslänk.");
 
+        //Genererar en token för återställning av lösenord
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
        
+       //Skapar en återställningslänk som skickas till användaren via e-post
         var frontendBaseUrl = _config["Frontend:BaseUrl"];
 
+        //Skapar en URL för återställning av lösenord med e-post och token som query-parametrar
         var resetUrl = $"{frontendBaseUrl}/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(token)}";
 
-        //Skicka mejl med återställningslänk
-        await _emailService.SendEmailAsync(
-            user.Email!,
-            "Återställ ditt lösenord – Visingsöbiodlarna",
-            $"Du har begärt att återställa ditt lösenord.\n\n" +
-            $"Klicka på följande länk för att välja ett nytt lösenord:\n\n" +
-            $"{resetUrl}\n\n" +
-            $"Om du inte har begärt ett nytt lösenord kan du ignorera detta mejl.\n\n" +
-            $"Med vänliga hälsningar\n" +
-            $"Visingsö Biodlarförening"
-        );
+        //Försöker skicka e-post med återställningslänk
+        try
+        {
+            //försöker skicka mejl med återställningslänk
+            await _emailService.SendEmailAsync(
+                user.Email!,
+                "Återställ ditt lösenord – Visingsöbiodlarna",
+                $"Du har begärt att återställa ditt lösenord.\n\n" +
+                $"Klicka på följande länk för att välja ett nytt lösenord:\n\n" +
+                $"{resetUrl}\n\n" +
+                $"Om du inte har begärt ett nytt lösenord kan du ignorera detta mejl.\n\n" +
+                $"Med vänliga hälsningar\n" +
+                $"Visingsö Biodlarförening"
+            );
+        }
+        catch(Exception ex)
+        {
+             //Loggar typen av fel utan att exponera känsliga uppgifter
+            _logger.LogError(
+                "Kunde inte skicka återställningsmejl. Feltyp: {ErrorType}",
+                ex.GetType().Name);
+        }
 
+        //Returnerar alltid samma svar för att inte avslöja om e-postadressen finns i systemet
         return Ok("Om kontot existerar skickas ett mejl med återställningslänk.");
     }
 

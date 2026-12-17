@@ -9,6 +9,8 @@ using System.Text;
 using visingsobiodlarna_backend.Services;
 using System.Security.Claims;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
@@ -189,6 +191,25 @@ builder.Services.AddScoped<IBlobService, BlobService>();
 //Registrerar e-posttjänsten med HttpClient
 builder.Services.AddHttpClient<IEmailService, EmailService>();
 
+//Begränsar antalet försök till lösenordsåterställning
+builder.Services.AddRateLimiter(options =>
+{
+    //Returnerar HTTP 429 om gränsen överskrids
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    //Maximalt 5 återställningsförsök per IP-adress under 10 minuter
+    options.AddPolicy("PasswordReset", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+
 //Bygger applikationen med alla registrerade tjänster och inställningar
 var app = builder.Build();
 
@@ -212,6 +233,9 @@ app.UseRouting();
 
 //CORS
 app.UseCors("AllowLocalhost");
+
+//Aktiverar begränsning av antalet anrop
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
