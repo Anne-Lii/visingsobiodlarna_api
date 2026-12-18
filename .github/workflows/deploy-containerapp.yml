@@ -1,4 +1,4 @@
-name: Build fullstack container - Test
+name: Build fullstack container - Production
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
       - name: Deploy to Azure Container Apps
         run: |
           az containerapp update \
-            --name visingsobiodlarna-test \
-            --resource-group visingsobiodlarna-rg \
+            --name visingsobiodlarna-prod \
+            --resource-group visingsobiodlarna-prod-rg \
             --image ghcr.io/anne-lii/visingsobiodlarna:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }} \
             --output none
