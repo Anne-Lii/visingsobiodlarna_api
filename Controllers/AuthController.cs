@@ -204,7 +204,7 @@ public class AuthController : ControllerBase
             return Ok(new
             {
                 email = user.Email,
-                role = roles.FirstOrDefault() //Skickar rollen till frontend admin|member
+                role = roles.Contains("admin") ? "admin" : roles.FirstOrDefault() //Skickar rollen till frontend admin|member
             });
         }
 

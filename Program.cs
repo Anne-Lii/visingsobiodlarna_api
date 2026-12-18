@@ -188,8 +188,15 @@ builder.Services.PostConfigure<AzureBlobStorageSettings>(settings =>
 //Registrerar BlobService för hantering av dokument i Azure Blob Storage
 builder.Services.AddScoped<IBlobService, BlobService>();
 
-//Registrerar e-posttjänsten med HttpClient
-builder.Services.AddHttpClient<IEmailService, EmailService>();
+//Registrerar e-posttjänst beroende på miljö
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddScoped<IEmailService, LocalEmailService>();
+}
+else
+{
+    builder.Services.AddHttpClient<IEmailService, EmailService>();
+}
 
 //Begränsar antalet försök till lösenordsåterställning
 builder.Services.AddRateLimiter(options =>
