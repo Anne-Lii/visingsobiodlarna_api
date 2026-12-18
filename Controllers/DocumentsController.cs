@@ -13,15 +13,18 @@ namespace visingsobiodlarna_backend.Controllers;
 [Route("api/[controller]")]
 public class DocumentsController : ControllerBase
 {
+    //private readonly ILogger<DocumentsController> _logger;
     private readonly ApplicationDbContext _context;
     private readonly IBlobService _blobService;
 
+    //public DocumentsController(ILogger<DocumentsController> logger, ApplicationDbContext context, IBlobService blobService)
     public DocumentsController(ApplicationDbContext context, IBlobService blobService)
     {
         _context = context;
         _blobService = blobService;
     }
 
+    // GET: api/Documents
     [HttpGet]
     public async Task<IActionResult> GetDocuments()
     {
@@ -31,6 +34,18 @@ public class DocumentsController : ControllerBase
         return Ok(documents);
     }
 
+    // GET: api/Documents/5
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetDocument(int id)
+    {
+        var document = await _context.Documents.FindAsync(id);
+        if (document == null)
+            return NotFound();
+
+        return Ok(document);
+    }
+
+    //Ladda upp dokument. POST: api/Documents
     [HttpPost]
     [Authorize(Roles = "admin")]
     [Consumes("multipart/form-data")]
@@ -55,6 +70,7 @@ public class DocumentsController : ControllerBase
         return Ok(document);
     }
 
+    //Radera dokument. DELETE: api/Documents/5
     [HttpDelete("{id}")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> DeleteDocument(int id)
@@ -73,18 +89,32 @@ public class DocumentsController : ControllerBase
         return NoContent();
     }
 
-
+    //ladda ned dokument. GET: api/Documents/5/downloadlink
     [HttpGet("{id}/downloadlink")]
+    [Authorize(Roles = "admin, member")]
     public async Task<IActionResult> GetDownloadLink(int id)
     {
         var document = await _context.Documents.FindAsync(id);
+
         if (document == null)
             return NotFound();
 
         var uri = new Uri(document.FileUrl);
         var blobName = WebUtility.UrlDecode(uri.Segments.Last());
 
-        var sasUrl = _blobService.GetSasUriForBlob(blobName, document.Title);
+        //Hämtar originalfilens filändelse
+        var extension = Path.GetExtension(blobName);
+
+         //Lägger till filändelsen om den saknas
+        var fileName = document.Title;
+
+        if (!fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        {
+            fileName += extension;
+        }
+
+        var sasUrl = _blobService.GetSasUriForBlob(blobName, fileName);
+
         return Ok(new { url = sasUrl });
     }
 
