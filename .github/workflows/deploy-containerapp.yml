@@ -3,7 +3,7 @@ name: Build fullstack container - Production
 on:
   push:
     branches:
-      - feature/container-apps
+      - main
 
   workflow_dispatch:
     inputs:
@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Anne-Lii/visingsobiodlarna
-          ref: ${{ inputs.frontend_sha || 'feature/container-apps' }}
+          ref: ${{ inputs.frontend_sha || 'main' }}
           path: frontend
           token: ${{ secrets.FRONTEND_REPO_TOKEN }}
 
